@@ -242,7 +242,7 @@ This project is a good portfolio example for showing practical embedded firmware
 
 - `SPI1` is transmit-only; `MISO` is not configured and there is no external chip-select API.
 - The DMA driver is hardcoded for `DMA2 Stream3 Channel3` and is not a general DMA abstraction.
-- I2C is blocking/polling and still lacks stronger NACK handling, bus recovery, and `I2C_CR2` frequency setup.
+- I2C uses blocking polling. A device holding SCL or SDA low can prevent the bus from becoming idle, in which case the driver returns `I2C_ERROR` after a bounded wait.
 - UART transmit is blocking, and RX overflow is not exposed through a public diagnostics API.
 - The debounce and heartbeat mechanisms are loop-count-based rather than timer-based.
 - No startup assembly, linker script, CMSIS device package, or flashable project files are stored in the repository.
@@ -250,7 +250,7 @@ This project is a good portfolio example for showing practical embedded firmware
 ## Future Improvements
 
 - Extend SPI with chip-select handling and optional receive/full-duplex support.
-- Harden the I2C driver for real hardware bring-up with explicit error-flag handling and recovery.
+- Validate I2C timing and error recovery on target hardware.
 - Surface UART diagnostics such as overflow and framing-error counters through a public API.
 - Add timer-driven timekeeping instead of loop-count heuristics.
 - Expand the platform toward vehicle-specific modules such as motor control, sensing, and higher-level control logic.

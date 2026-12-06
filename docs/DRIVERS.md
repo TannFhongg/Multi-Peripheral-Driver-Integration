@@ -53,7 +53,7 @@ Implements a minimal `I2C1` master driver for polling-based read and write trans
 
 | API | Notes |
 | --- | --- |
-| `i2c_init(void)` | Programs `CCR`, `TRISE`, and enables `I2C1` |
+| `i2c_init(void)` | Programs `CR2.FREQ`, `OAR1`, `CCR`, and `TRISE`, then enables `I2C1` |
 | `i2c_write(uint8_t slave_addr, uint8_t *data, uint8_t len)` | Sends a 7-bit address plus payload |
 | `i2c_read(uint8_t slave_addr, uint8_t *buf, uint8_t len)` | Reads one or more bytes from a 7-bit address |
 
@@ -66,8 +66,8 @@ Implements a minimal `I2C1` master driver for polling-based read and write trans
 
 - This is a blocking implementation with loop-count timeouts.
 - The address parameter is a 7-bit device address, not a pre-shifted wire value.
-- `I2C_CR2` frequency setup is currently missing.
-- NACK and recovery handling are incomplete for robust field use.
+- A NACK returns `I2C_ERROR`. The driver clears the error flag and requests a STOP if it still owns the bus.
+- A bus that remains busy after bounded polling returns `I2C_ERROR`.
 
 ## SPI Driver
 

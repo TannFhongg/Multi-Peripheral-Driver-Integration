@@ -71,6 +71,7 @@ The I2C driver initializes `I2C1` for a simple standard-mode configuration based
 
 Relevant values in source:
 
+- `CR2.FREQ = 42`
 - `CCR = 210`
 - `TRISE = 43`
 - Sample address default: `0x68`
@@ -79,7 +80,6 @@ Relevant values in source:
 Observed limitations:
 
 - The code does not identify a specific sensor model.
-- `I2C_CR2` frequency configuration is not currently programmed in `i2c_init()`.
 - Pull-ups are configured in GPIO, but external pull-up resistors are still recommended for real hardware.
 
 ## SPI Assumptions
