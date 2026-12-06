@@ -24,10 +24,18 @@ typedef enum {
     BSP_BUTTON_USER = 0
 } bsp_button_t;
 
-void bsp_clock_init(void);
+typedef enum {
+    BSP_CLOCK_OK = 0,
+    BSP_CLOCK_ERROR_HSE,
+    BSP_CLOCK_ERROR_PLL,
+    BSP_CLOCK_ERROR_SWITCH,
+    BSP_CLOCK_ERROR_CONFIG
+} bsp_clock_status_t;
+
+bsp_clock_status_t bsp_clock_init(void);
 void bsp_gpio_init(void);
 void bsp_nvic_init(void);
-void bsp_board_init(void);
+bsp_clock_status_t bsp_board_init(void);
 
 void bsp_led_on(bsp_led_t led);
 void bsp_led_off(bsp_led_t led);

@@ -12,8 +12,15 @@ typedef enum {
     APP_STATE_ERROR
 } app_state_t;
 
+typedef enum {
+    APP_STARTUP_PENDING = 0,
+    APP_STARTUP_OK,
+    APP_STARTUP_ERROR_CLOCK
+} app_startup_status_t;
+
 typedef struct {
     app_state_t state;
+    app_startup_status_t startup_status;
     uint32_t loop_count;
     uint32_t spi_transfer_count;
     uint32_t spi_error_count;

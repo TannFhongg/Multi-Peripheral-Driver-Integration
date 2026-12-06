@@ -4,10 +4,11 @@
 #define SYSTEM_INIT_H
 
 #include <stdint.h>
+#include "../BSP/board.h"
 
-void system_clock_init(void);
+bsp_clock_status_t system_clock_init(void);
 void system_gpio_init(void);
 void system_nvic_init(void);
-void system_init_all(void);
+bsp_clock_status_t system_init_all(void);
 
 #endif

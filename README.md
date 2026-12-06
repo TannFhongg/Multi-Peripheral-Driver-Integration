@@ -103,6 +103,8 @@ During `app_init()` the firmware:
 6. Switches the application to `APP_STATE_READY`.
 7. Prints a startup banner and command help over UART.
 
+If clock initialization fails, the red LED turns on and the application enters `APP_STATE_ERROR` before starting the serial peripherals.
+
 During `app_run()`, `app_process()` repeats forever and services:
 
 - UART command parsing from the RX ring buffer.

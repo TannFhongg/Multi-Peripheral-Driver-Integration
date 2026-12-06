@@ -12,7 +12,8 @@
 #define APP_ASCII_LF        10U
 
 static app_status_t app_status = {
-    .state = APP_STATE_BOOT
+    .state = APP_STATE_BOOT,
+    .startup_status = APP_STARTUP_PENDING
 };
 
 static uint8_t app_spi_tx_buffer[APP_SPI_TX_LENGTH];
@@ -43,7 +44,17 @@ static void app_uart_send_newline(void);
 
 void app_init(void)
 {
-    system_init_all();
+    app_status.state = APP_STATE_BOOT;
+    app_status.startup_status = APP_STARTUP_PENDING;
+
+    if (system_init_all() != BSP_CLOCK_OK) {
+        app_status.startup_status = APP_STARTUP_ERROR_CLOCK;
+        app_status.state = APP_STATE_ERROR;
+        return;
+    }
+
+    app_error_latched = 0U;
+    app_status.startup_status = APP_STARTUP_OK;
 
     bsp_led_off(BSP_LED_GREEN);
     bsp_led_off(BSP_LED_ORANGE);
@@ -73,6 +84,11 @@ void app_run(void)
 
 void app_process(void)
 {
+    if ((app_status.startup_status != APP_STARTUP_OK) ||
+        (app_status.state == APP_STATE_BOOT)) {
+        return;
+    }
+
     app_status.loop_count++;
 
     app_service_uart();

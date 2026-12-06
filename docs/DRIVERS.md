@@ -155,10 +155,10 @@ Hides board-specific details behind a small API so higher layers do not manipula
 
 | API | Notes |
 | --- | --- |
-| `bsp_clock_init(void)` | Configures the clock tree and enables peripheral clocks |
+| `bsp_clock_init(void)` | Returns the clock setup status and enables peripheral clocks on success |
 | `bsp_gpio_init(void)` | Programs GPIO modes, alternate functions, LEDs, and button |
 | `bsp_nvic_init(void)` | Sets priorities and enables interrupt lines |
-| `bsp_board_init(void)` | Runs clock, GPIO, and NVIC setup |
+| `bsp_board_init(void)` | Runs clock, GPIO, and NVIC setup and reports clock startup failures |
 | `bsp_led_on/off/toggle()` | Controls onboard LEDs |
 | `bsp_button_read()` | Reads the user button |
 
@@ -177,10 +177,10 @@ Preserves a clean initialization API above the BSP. The current implementation i
 
 | API | Notes |
 | --- | --- |
-| `system_clock_init(void)` | Delegates to `bsp_clock_init()` |
+| `system_clock_init(void)` | Returns the status from `bsp_clock_init()` |
 | `system_gpio_init(void)` | Delegates to `bsp_gpio_init()` |
 | `system_nvic_init(void)` | Delegates to `bsp_nvic_init()` |
-| `system_init_all(void)` | Delegates to `bsp_board_init()` |
+| `system_init_all(void)` | Returns the status from `bsp_board_init()` |
 
 ### Usage notes
 

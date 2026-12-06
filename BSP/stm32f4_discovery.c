@@ -46,6 +46,11 @@
 #define RCC_PLLCFGR_PLLN_336   (336UL << 6)
 #define RCC_PLLCFGR_PLLP_2     (0UL << 16)
 #define RCC_PLLCFGR_PLLQ_7     (7UL << 24)
+#define RCC_PLLCFGR_CLOCK_MASK ((63UL << 0) | (511UL << 6) | \
+                                (3UL << 16) | (1UL << 22) | (15UL << 24))
+#define RCC_PLLCFGR_CLOCK_168 (RCC_PLLCFGR_PLLM_8 | RCC_PLLCFGR_PLLN_336 | \
+                                RCC_PLLCFGR_PLLP_2 | RCC_PLLCFGR_PLLSRC_HSE | \
+                                RCC_PLLCFGR_PLLQ_7)
 
 #define RCC_CFGR_SW_MASK     (3UL << 0)
 #define RCC_CFGR_SW_PLL      (2UL << 0)
@@ -219,45 +224,80 @@ static void nvic_enable_irq(uint8_t irqn)
     NVIC_ISER(irqn) = (1UL << ((uint32_t)irqn % 32UL));
 }
 
-void bsp_clock_init(void)
+static uint8_t bsp_clock_pll_and_prescalers_valid(void)
+{
+    if (((RCC_CR & (RCC_CR_HSERDY | RCC_CR_PLLRDY)) !=
+         (RCC_CR_HSERDY | RCC_CR_PLLRDY)) ||
+        ((RCC_CFGR & (RCC_CFGR_HPRE_MASK |
+                      RCC_CFGR_PPRE1_MASK |
+                      RCC_CFGR_PPRE2_MASK)) !=
+         (RCC_CFGR_HPRE_DIV1 |
+          RCC_CFGR_PPRE1_DIV4 |
+          RCC_CFGR_PPRE2_DIV2)) ||
+        ((RCC_PLLCFGR & RCC_PLLCFGR_CLOCK_MASK) != RCC_PLLCFGR_CLOCK_168)) {
+        return 0U;
+    }
+
+    return 1U;
+}
+
+bsp_clock_status_t bsp_clock_init(void)
 {
     if ((RCC_CFGR & RCC_CFGR_SWS_MASK) != RCC_CFGR_SWS_PLL) {
         RCC_CR |= RCC_CR_HSEON;
 
-        if (bsp_wait_for_set(&RCC_CR, RCC_CR_HSERDY) != 0U) {
-            RCC_APB1ENR |= RCC_APB1ENR_PWREN;
-            (void)RCC_APB1ENR;
-            PWR_CR |= PWR_CR_VOS;
+        if (bsp_wait_for_set(&RCC_CR, RCC_CR_HSERDY) == 0U) {
+            return BSP_CLOCK_ERROR_HSE;
+        }
 
-            FLASH_ACR = FLASH_ACR_LATENCY_5WS |
-                        FLASH_ACR_PRFTEN |
-                        FLASH_ACR_ICEN |
-                        FLASH_ACR_DCEN;
+        RCC_APB1ENR |= RCC_APB1ENR_PWREN;
+        (void)RCC_APB1ENR;
+        PWR_CR |= PWR_CR_VOS;
 
-            RCC_CFGR = (RCC_CFGR & ~(RCC_CFGR_HPRE_MASK |
-                                     RCC_CFGR_PPRE1_MASK |
-                                     RCC_CFGR_PPRE2_MASK)) |
-                       RCC_CFGR_HPRE_DIV1 |
-                       RCC_CFGR_PPRE1_DIV4 |
-                       RCC_CFGR_PPRE2_DIV2;
+        FLASH_ACR = FLASH_ACR_LATENCY_5WS |
+                    FLASH_ACR_PRFTEN |
+                    FLASH_ACR_ICEN |
+                    FLASH_ACR_DCEN;
 
-            RCC_PLLCFGR = RCC_PLLCFGR_PLLM_8 |
-                          RCC_PLLCFGR_PLLN_336 |
-                          RCC_PLLCFGR_PLLP_2 |
-                          RCC_PLLCFGR_PLLSRC_HSE |
-                          RCC_PLLCFGR_PLLQ_7;
+        RCC_CFGR = (RCC_CFGR & ~(RCC_CFGR_HPRE_MASK |
+                                 RCC_CFGR_PPRE1_MASK |
+                                 RCC_CFGR_PPRE2_MASK)) |
+                   RCC_CFGR_HPRE_DIV1 |
+                   RCC_CFGR_PPRE1_DIV4 |
+                   RCC_CFGR_PPRE2_DIV2;
 
-            RCC_CR |= RCC_CR_PLLON;
-
-            if (bsp_wait_for_set(&RCC_CR, RCC_CR_PLLRDY) != 0U) {
-                RCC_CFGR = (RCC_CFGR & ~RCC_CFGR_SW_MASK) | RCC_CFGR_SW_PLL;
-
-                (void)bsp_wait_for_value(&RCC_CFGR, RCC_CFGR_SWS_MASK, RCC_CFGR_SWS_PLL);
+        if ((RCC_CR & RCC_CR_PLLON) != 0U) {
+            if ((RCC_PLLCFGR & RCC_PLLCFGR_CLOCK_MASK) != RCC_PLLCFGR_CLOCK_168) {
+                return BSP_CLOCK_ERROR_CONFIG;
             }
+        } else {
+            RCC_PLLCFGR = (RCC_PLLCFGR & ~RCC_PLLCFGR_CLOCK_MASK) |
+                          RCC_PLLCFGR_CLOCK_168;
+            RCC_CR |= RCC_CR_PLLON;
+        }
+
+        if (bsp_wait_for_set(&RCC_CR, RCC_CR_PLLRDY) == 0U) {
+            return BSP_CLOCK_ERROR_PLL;
+        }
+
+        if (bsp_clock_pll_and_prescalers_valid() == 0U) {
+            return BSP_CLOCK_ERROR_CONFIG;
+        }
+
+        RCC_CFGR = (RCC_CFGR & ~RCC_CFGR_SW_MASK) | RCC_CFGR_SW_PLL;
+
+        if (bsp_wait_for_value(&RCC_CFGR, RCC_CFGR_SWS_MASK, RCC_CFGR_SWS_PLL) == 0U) {
+            return BSP_CLOCK_ERROR_SWITCH;
         }
     }
 
+    if (((RCC_CFGR & RCC_CFGR_SWS_MASK) != RCC_CFGR_SWS_PLL) ||
+        (bsp_clock_pll_and_prescalers_valid() == 0U)) {
+        return BSP_CLOCK_ERROR_CONFIG;
+    }
+
     bsp_enable_peripheral_clocks();
+    return BSP_CLOCK_OK;
 }
 
 void bsp_gpio_init(void)
@@ -299,11 +339,21 @@ void bsp_nvic_init(void)
     nvic_enable_irq(DMA2_STREAM3_IRQn);
 }
 
-void bsp_board_init(void)
+bsp_clock_status_t bsp_board_init(void)
 {
-    bsp_clock_init();
+    bsp_clock_status_t clock_status = bsp_clock_init();
+
+    if (clock_status != BSP_CLOCK_OK) {
+        RCC_AHB1ENR |= RCC_AHB1ENR_GPIODEN;
+        (void)RCC_AHB1ENR;
+        gpio_write(GPIOD_BASE, bsp_led_pins[BSP_LED_RED], 1U);
+        gpio_config_output(GPIOD_BASE, bsp_led_pins[BSP_LED_RED]);
+        return clock_status;
+    }
+
     bsp_gpio_init();
     bsp_nvic_init();
+    return BSP_CLOCK_OK;
 }
 
 void bsp_led_on(bsp_led_t led)
